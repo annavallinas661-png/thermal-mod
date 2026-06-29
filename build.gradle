@@ -81,62 +81,6 @@ jar {
 
 jar.finalizedBy('reobfJar')
 
-tasks.register('obfuscate', Exec) {
-    group = 'build'
-    description = 'Obfuscate the final reobf jar with Allatori (string + control-flow only).'
-    // 必须在 reobfJar 之后（对生产映射后的 jar 混淆）。
-    // Must run after reobfJar (obfuscate the production-mapped jar).
-    dependsOn 'reobfJar'
-
-    def libsDir = layout.buildDirectory.dir('libs').get().asFile
-    def inJar = new File(libsDir, "${archivesBaseName}-${version}.jar")
-    def outJar = new File(libsDir, "${archivesBaseName}-${version}-obf.jar")
-    def genCfg = new File(layout.buildDirectory.get().asFile, 'allatori-config.generated.xml')
-
-    // 用文档推荐的 `java -jar allatori.jar config.xml` 形式，避免猜主类。
-    // Use the documented `java -jar allatori.jar config.xml` form (no main-class guessing).
-    def javaBin = "${System.getProperty('java.home')}/bin/java"
-    commandLine javaBin, '-jar', file(allatoriJarPath).absolutePath, genCfg.absolutePath
-
-    doFirst {
-        def allatori = file(allatoriJarPath)
-        if (!inJar.exists()) {
-            throw new StopExecutionException("[obfuscate] 找不到输入 jar: ${inJar} — 跳过。")
-        }
-        if (!allatori.exists()) {
-            logger.warn("[obfuscate] 找不到 Allatori: ${allatori}")
-            logger.warn("[obfuscate] 用 -PallatoriJar=<路径> 指定，或改 build.gradle 默认路径。本次跳过混淆。")
-            throw new StopExecutionException("Allatori not found; skipping obfuscation.")
-        }
-
-        // classpath：Forge/MC + 所有编译期依赖，供 Allatori 解析引用，避免误判破坏字节码。
-        // classpath: Forge/MC + all compile deps so Allatori resolves refs and won't mangle.
-        def cpEntries = new LinkedHashSet<String>()
-        try {
-            configurations.compileClasspath.files.each { cpEntries.add(it.absolutePath) }
-        } catch (Exception e) {
-            logger.warn("[obfuscate] 读取 compileClasspath 失败（继续）: ${e.message}")
-        }
-        def cpXml = cpEntries.collect { "        <jar name=\"${it.replace('\\','/')}\"/>" }.join('\n')
-
-        def logFile = new File(libsDir, 'allatori-renaming-log.xml')
-        def template = file('allatori-config.xml').text
-        def cfgText = template
-                .replace('@IN@',  inJar.absolutePath.replace('\\','/'))
-                .replace('@OUT@', outJar.absolutePath.replace('\\','/'))
-                .replace('@LOG@', logFile.absolutePath.replace('\\','/'))
-                .replace('@CLASSPATH@', cpXml)
-        genCfg.parentFile.mkdirs()
-        genCfg.text = cfgText
-
-        logger.lifecycle("[obfuscate] 运行 Allatori… 输入=${inJar.name} 输出=${outJar.name}")
-    }
-}
-
-// 把混淆接入 build：build 完自动混淆。
-// Wire obfuscation into build: auto-obfuscate after build.
-tasks.named('build') { finalizedBy 'obfuscate' }
-
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
