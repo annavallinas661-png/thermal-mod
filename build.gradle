@@ -81,19 +81,6 @@ jar {
 
 jar.finalizedBy('reobfJar')
 
-// ============================================================================
-// Allatori 混淆 / Allatori obfuscation
-// gradle build 后自动跑：对最终（已 reobf 的）jar 做字符串加密 + 控制流混淆，
-// 不重命名任何名字（保证 Forge/Mixin/反射正常）。输出 *-obf.jar。
-// Runs after build: string-encryption + control-flow on the final (reobf'd) jar,
-// WITHOUT renaming anything (keeps Forge/Mixin/reflection working). Outputs *-obf.jar.
-// ============================================================================
-
-// Allatori jar 路径：默认你本机的位置，可用 -PallatoriJar=... 覆盖。
-// Allatori jar path: defaults to your machine; override with -PallatoriJar=...
-def allatoriJarPath = project.findProperty('allatoriJar') ?:
-        'D:/a/Allatori-9.6-Demo/Allatori-9.6.1-Demo/lib/allatori.jar'
-
 tasks.register('obfuscate', Exec) {
     group = 'build'
     description = 'Obfuscate the final reobf jar with Allatori (string + control-flow only).'
